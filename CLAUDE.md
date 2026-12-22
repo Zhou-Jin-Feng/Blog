@@ -25,11 +25,11 @@ npm run test:e2e   # Playwright，会用生产构建并自动起 preview
 npm run og:fonts   # 重新生成分享图字体子集，构建报“分享图字体缺字”时用
 ```
 
-需要 Node.js >= 22.12.0，本机、CI 和 Pages 统一用 Node 24。CI（`.github/workflows/ci.yml`）在 push 到 `main` 和 PR 上跑 `check` → `build` → `test:e2e`，改完代码本地至少过一遍这三步再说完成。
+需要 Node.js >= 22.12.0，本机、CI 和 Pages 统一用 Node 24。CI（`.github/workflows/ci.yml`）在 push 到 `main` 和 PR 上跑 `check` → `build` → `test:e2e`。本地先跑和改动有关的检查，准备开 PR 时三步都过一遍。
 
 - 搜索索引只在 `build` 时生成，`astro dev` 下搜索面板搜不到正文；调搜索要先 build，再 `npm run preview`。
 - Pagefind 建索引和浏览器端切分查询（`Intl.Segmenter`）用的分词不同，“镜像”“调试”这类词会被浏览器切成单字，直接搜搜不到。`SearchPalette.astro` 对这类查询按原文子串补充匹配，原文里出现查询词的页面排在前面；其余查询仍按 Pagefind 的排序。
-- 在 Claude 内置浏览器里测页内锚点跳转不可靠：面板在后台时不刷新画面，平滑滚动不会推进，看起来像“点了不跳”。以 Playwright 的结果为准。
+- 在应用内置浏览器里测页内锚点跳转不可靠：面板在后台时不刷新画面，平滑滚动不会推进，看起来像“点了不跳”。以 Playwright 的结果为准。
 - 改了 Markdown 渲染相关的配置（如 `astro.config.mjs` 里的 Expressive Code）后，先删 `site/node_modules/.astro` 再 build，否则会沿用缓存里的旧渲染结果。
 - `.gitattributes` 把 Markdown 固定为 LF 换行检出。否则 Windows 上会按 CRLF 检出，本地构建的 Markdown 下载会带上 CRLF，和线上（Linux 构建）不一致。改了换行规则后，要把相关文件重新检出才会生效；管道传文件路径时用 `git ls-files -z` 配 `xargs -0`，`docs/` 里有中文文件名。
 - `package.json` 的 `overrides` 有两条，都是上游还没跟进、为消除 `npm audit` 告警加的：satori 锁定的 `fflate` 从 0.7.3 升到修复版 0.7.5；Expressive Code 依赖的 `postcss-nested` 从 6 换成 7，以用上修复版 `postcss-selector-parser` 7.1.6，换后构建产物逐字节不变。升级 satori 或 astro-expressive-code 时，看上游是否已经用上修复版，是的话删掉对应的一条。
@@ -90,15 +90,6 @@ npm run og:fonts   # 重新生成分享图字体子集，构建报“分享图�
 
 ## 本机环境
 
-Windows，装有安全闸门（Claude Isolated Guard）。所有流量都经闸门代理 `127.0.0.1:17890`，bash 子进程的 `HTTP(S)_PROXY` 默认已指向它，npm、git、gh、curl 直接用即可。**不要手动改用其他代理（包括系统代理 `7897`），不要添加直连绕过，不要关闭防护。**
+Windows。Claude 的流量由锚线（Anchorline）保护，代理是 `127.0.0.1:27891`，bash 子进程的 `HTTP(S)_PROXY` 默认已指向它，npm、git、gh、curl 直接用即可。**不要手动改用其他代理（包括系统代理 `7897`），不要添加直连绕过，不要关闭防护。**
 
-本地跑 e2e 时，Playwright 启动的浏览器要显式走闸门代理，只靠环境变量不够：
-
-```bash
-cd site
-PLAYWRIGHT_PROXY=http://127.0.0.1:17890 npm run test:e2e
-```
-
-PowerShell 下写成 `$env:PLAYWRIGHT_PROXY='http://127.0.0.1:17890'; npm run test:e2e`。本地服务只用 `127.0.0.1` 或 `localhost` 和白名单里的端口：e2e 测试用 4321；在 Claude 内置浏览器里手动预览用 9999（内置浏览器只放行这个端口）。起服务前先确认端口空闲，用完立即停掉。
-
-闸门按浏览器可执行文件的完整路径审计，即 `%LOCALAPPDATA%\ms-playwright\` 下的 `chromium-<版本>\chrome-win64\chrome.exe` 和 `chromium_headless_shell-<版本>\chrome-headless-shell-win64\chrome-headless-shell.exe`，不是整个目录放行。升级 `@playwright/test` 时如果浏览器版本变了，顺序是：退出相关会话和浏览器 → 升级 → 闸门发现新路径、部署规则并审计通过 → 从专线入口重启后再用。不要在旧会话里直接启动新浏览器"试试看"，也不要通过整目录放行、关闭防护或改用普通代理来解决。
+本地跑 e2e 直接用 `npm run test:e2e`，不用设 `PLAYWRIGHT_PROXY`。本地服务只用 `127.0.0.1` 或 `localhost`：e2e 测试用 4321，手动预览用 9999。起服务前先确认端口空闲，用完立即停掉。

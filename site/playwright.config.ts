@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// 本机装有安全闸门时，测试浏览器必须显式走闸门代理，只靠环境变量不够（见 CLAUDE.md）。CI 不设置这个变量。
+// 需要让测试浏览器走代理时才设 PLAYWRIGHT_PROXY，平时和 CI 都不用设。
 const proxyServer = process.env.PLAYWRIGHT_PROXY;
 
 export default defineConfig({
